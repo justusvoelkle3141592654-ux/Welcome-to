@@ -49,6 +49,7 @@ table{width:100%;border-collapse:collapse;font-size:17px;font-variant-numeric:ta
 .box{margin:auto;background:rgba(7,11,16,.88);backdrop-filter:blur(16px);padding:28px 34px;width:min(780px,94vw);max-height:94vh;overflow:auto}.box h2{margin:0 0 14px;font-size:42px;font-style:italic;line-height:1}.col{display:flex;flex-direction:column;gap:7px;align-items:stretch}.box.sm{width:min(380px,92vw)}.box.sm button{font-size:23px;font-style:italic;font-weight:700;padding:12px 18px;background:var(--pan2)}.box.sm button:hover,.box.sm button:focus-visible{background:var(--sig);color:#0a0f14}
 .box.end{margin:0 0 0 auto;align-self:center;width:min(640px,60vw);border-right:6px solid var(--sig)}.box.end h2{font-size:58px}
 #boot{align-items:center;justify-content:center;background:var(--ink);font-size:24px;text-align:center;padding:30px;font-style:italic}
+@media(max-width:1180px){#hint{left:20px;transform:none;white-space:normal;max-width:calc(100% - 270px)}}
 @media(max-width:1000px){#menu{grid-template-columns:200px minmax(0,1fr) 0;padding:18px 18px 10px;gap:0 14px}#card{display:none}nav button{padding:8px 14px}.panel{padding:14px 16px}.row{grid-template-columns:1fr;gap:5px}#gauge{width:140px;height:140px}h1{margin-bottom:12px}}
 @media(prefers-reduced-motion:reduce){#toasts div,#msg{animation:none}}
 </style>
@@ -1418,7 +1419,8 @@ const DEFAULTS = {
   quality: 'hoch', dyn: true, time: 'abend', mblur: 0.6, lines: 1, finish: 0, rim: 0, boostFx: 0, master: 0.7, sfx: 0.9, music: 0.35, engine: 0.6, size: 1, level: 1, len: 300, side: 0, body: 0, shade: 0, accent: 0, names: true, replay: true
 };
 const S = JSON.parse(JSON.stringify(DEFAULTS));
-try { const o = JSON.parse(localStorage.getItem('kesselkick') || '{}'); if (o.v !== 2) for (const k of ['keys', 'pads', 'quality', 'v']) delete o[k]; for (const k in DEFAULTS) if (o[k] !== undefined) S[k] = (k === 'keys' || k === 'pads' || k === 'prof') ? Object.assign(S[k], o[k]) : o[k]; } catch (e) { /* defekte Daten: Standardwerte */ }
+let firstRun = true;                                            // ohne gespeicherte Grafikstufe waehlt das Spiel selbst
+try { const o = JSON.parse(localStorage.getItem('kesselkick') || '{}'); if (o.v === 2 && o.quality) firstRun = false; if (o.v !== 2) for (const k of ['keys', 'pads', 'quality', 'v']) delete o[k]; for (const k in DEFAULTS) if (o[k] !== undefined) S[k] = (k === 'keys' || k === 'pads' || k === 'prof') ? Object.assign(S[k], o[k]) : o[k]; } catch (e) { /* defekte Daten: Standardwerte */ }
 const save = () => { try { localStorage.setItem('kesselkick', JSON.stringify(S)); } catch (e) { /* Speichern gesperrt */ } };
 
 /* ----------------------------- MODUL: INPUT ------------------------------ */
@@ -1458,7 +1460,7 @@ const Input = (function () {
   }
   const label = (c) => { if (!c) return '–'; const m = { Mouse0: 'Maus links', Mouse1: 'Maus Mitte', Mouse2: 'Maus rechts', Space: 'Leertaste', ShiftLeft: 'Shift links', ShiftRight: 'Shift rechts', ControlLeft: 'Strg links', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Escape: 'Esc', Tab: 'Tab',
     Pad0: 'A / ✕', Pad1: 'B / ○', Pad2: 'X / □', Pad3: 'Y / △', Pad4: 'LB', Pad5: 'RB', Pad6: 'LT', Pad7: 'RT', Pad8: 'Zurück', Pad9: 'Start', Pad10: 'L3', Pad11: 'R3', Pad12: 'Kreuz ↑', Pad13: 'Kreuz ↓', Pad14: 'Kreuz ←', Pad15: 'Kreuz →', 'Axis0-': 'L-Stick ←', 'Axis0+': 'L-Stick →', 'Axis1-': 'L-Stick ↑', 'Axis1+': 'L-Stick ↓' }; return m[c] || c.replace(/^Key|^Digit/, ''); };
-  return { poll, val, hitAct, car, label, end: () => hit.clear(), hit, clear: () => { down.clear(); hit.clear(); }, set capture(f) { capture = f; }, get capture() { return capture; }, get usingPad() { return usingPad; }, get pad() { return pad; } };
+  return { hits: hit, poll, val, hitAct, car, label, end: () => hit.clear(), hit, clear: () => { down.clear(); hit.clear(); }, set capture(f) { capture = f; }, get capture() { return capture; }, get usingPad() { return usingPad; }, get pad() { return pad; } };
 })();
 const keyName = (act) => Input.label(Input.usingPad ? S.pads[act] : S.keys[act][0]);
 
@@ -1541,6 +1543,8 @@ catch (e) { $('boot').textContent = 'WebGL ist nicht verfügbar. Bitte die Hardw
 renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.info.autoReset = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(75, 1, 9, 60000);
 const world3 = new THREE.Group(); scene.add(world3);             // alles, was zum Stadion gehoert
+const GPU = (() => { try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch (e) { return ''; } })();
+if (firstRun) S.quality = /swiftshader|llvmpipe|software|basic render|mali|adreno|powervr|intel.*(hd|uhd) graphics/i.test(GPU) ? 'mittel' : 'hoch';
 const QUAL = {
   niedrig: { pr: 1, msaa: 0, ao: false, bloom: 4, blur: 0, shadow: 1024, crowd: 2600, blades: 0, parts: 900, smoke: 160, fx: 0.4 },
   mittel: { pr: 1.25, msaa: 2, ao: false, bloom: 5, blur: 1, shadow: 2048, crowd: 7000, blades: 42000, parts: 2200, smoke: 320, fx: 0.75 },
@@ -1708,7 +1712,7 @@ const Screens = (function () {                                   // Anzeigetafel
   // Glaswand und Decke: nur Spiegelung plus Waben, die bei Naehe und Treffern aufleuchten
   const glassH = { u: hotU, fp: HEX + HOT + 'uniform float time;', col: 'vec4 hx=hexg(vUv/178.);float aa=fwidth(hx.x);float ed=1.-smoothstep(.008,.02+aa*1.4,hx.x);float ht=heat(wP);vec3 tcc=teamAt(wP.z);float low=smoothstep(1500.,420.,wP.y);',
     em: 'totalEmissiveRadiance+=tcc*ed*(.035+.10*low+ht*1.5)+tcc*ht*.10*(1.-smoothstep(.0,.35,hx.x));', out: 'gl_FragColor=vec4(outgoingLight,.05+.10*ed*(.3+low));' };
-  const glass = () => { const m = std({ color: 0x000000, metalness: 0, roughness: 0.05, transparent: true, depthWrite: false, premultipliedAlpha: true, envMapIntensity: 0.8 }, glassH); return m; };
+  const glass = () => { const m = std({ color: 0x000000, metalness: 0, roughness: 0.05, transparent: true, depthWrite: false, premultipliedAlpha: true, envMapIntensity: 0.16 }, glassH); return m; };
   add(strip(wall, true), glass(), { renderOrder: 2 }); add(strip(ceil, false), glass(), { renderOrder: 2 });
   const top = loop(r), cp = [0, H, 0], cu = [0, 0], cn = [0, -1, 0], ci = []; top.forEach((p, i) => { cp.push(p[0], H, p[1]); cu.push(p[0], p[1]); cn.push(0, -1, 0); ci.push(0, i + 1, (i + 1) % total + 1); });
   const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); cg.setAttribute('normal', new THREE.Float32BufferAttribute(cn, 3)); cg.setAttribute('uv', new THREE.Float32BufferAttribute(cu, 2)); cg.setIndex(ci); add(cg, glass(), { renderOrder: 2 });
@@ -2144,12 +2148,12 @@ function onEvent(e, m, fromReplay) {
   if (e.type === 'success') message('Geschafft!', '', 1, '#7ee04f'); if (e.type === 'fail') message('Daneben', '', 1, '#ff6148');
   if (e.type === 'over') { const T = m.world.cars.map((x, i) => i).filter((i) => m.world.cars[i].team === m.winner).sort((a, b) => m.world.cars[b].stats.score - m.world.cars[a].stats.score); setTimeout(() => { if (App.match !== m) return; App.ov = { t: 0, f: 0, order: T }; podium.on(true, 0, 0, TEAM[m.winner].hex); Tramp.clear(); Post.cut(); showEnd(); }, 1500); bookMatch(m, me); }
 }
-let last = performance.now(), acc = 0, tickN = 0, fpsT = 0, fpsN = 0, slowT = 0;
+let last = performance.now(), acc = 0, tickN = 0, fpsT = 0, fpsN = 0, slowT = 0, veryT = 0;
 const DT = 1 / CFG.TICK;
 function frame(now) {
   requestAnimationFrame(frame); let dt = clamp((now - last) / 1000, 0, 0.1); last = now;
-  fpsT += dt; fpsN++; if (fpsT > 0.5) { App.fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (S.dyn && App.playing && !App.paused && document.hasFocus()) { slowT = App.fps < 52 ? slowT + 1 : App.fps > 58 ? Math.min(0, slowT - 0.1) : 0; if (slowT > 3 && dynScale > 0.55) { dynScale = Math.max(0.55, dynScale - 0.12); slowT = 0; resize(); } else if (slowT > 5 && dynScale <= 0.56 && App.fps < 48) { const L = ['niedrig', 'mittel', 'hoch', 'ultra'], i = L.indexOf(S.quality); slowT = 0; if (i > 0) { S.quality = L[i - 1]; dynScale = 0.85; applyQuality(); hint('Grafik auf ' + S.quality + ' gestellt, damit es flüssig bleibt', 4); } } else if (slowT < -4 && dynScale < 1) { dynScale = Math.min(1, dynScale + 0.06); slowT = 0; resize(); } } }
-  Input.poll(); const m = App.match, me = player();
+  fpsT += dt; fpsN++; if (fpsT > 0.5) { App.fps = fpsN / fpsT; fpsT = 0; fpsN = 0; if (S.dyn && !App.paused && document.hasFocus()) { if (App.fps < 30 && (veryT = veryT + 1) > 5) { const L = ['niedrig', 'mittel', 'hoch', 'ultra'], i = L.indexOf(S.quality); veryT = 0; if (i > 0) { S.quality = L[i - 1]; applyQuality(); if (App.playing) hint('Grafik auf ' + S.quality + ' gestellt, damit es flüssig bleibt', 4); else renderPage(); } } else if (App.fps >= 30) veryT = 0; slowT = App.fps < 52 ? slowT + 1 : App.fps > 58 ? Math.min(0, slowT - 0.1) : 0; if (slowT > 3 && dynScale > 0.55) { dynScale = Math.max(0.55, dynScale - 0.12); slowT = 0; resize(); } else if (slowT > 5 && dynScale <= 0.56 && App.fps < 48) { const L = ['niedrig', 'mittel', 'hoch', 'ultra'], i = L.indexOf(S.quality); slowT = 0; if (i > 0) { S.quality = L[i - 1]; dynScale = 0.85; applyQuality(); hint('Grafik auf ' + S.quality + ' gestellt, damit es flüssig bleibt', 4); } } else if (slowT < -4 && dynScale < 1) { dynScale = Math.min(1, dynScale + 0.06); slowT = 0; resize(); } } }
+  Input.poll(); padMenu(); const m = App.match, me = player();
   if (App.playing) {
     if (m.phase === 'over') document.body.style.cursor = '';
     if (Input.hitAct('pause')) { if (m.phase !== 'over') App.pause(!App.paused); }
@@ -2236,6 +2240,18 @@ function settingsHTML() {
   return h;
 }
 function stageLight(hex) { const a = camera.position; flash.color.set(0xfff0dc); flash.position.set(a.x * 1.7 + a.z * 1.5, 800, a.z * 1.7 - a.x * 1.5); flash.intensity = 11000; boostL.color.set(hex); boostL.position.set(-a.x * 0.62 - a.z * 0.2, 190, -a.z * 0.62 + a.x * 0.2); boostL.intensity = 26000; }
+function padMenu() {                                           // Menues mit Steuerkreuz/Stick, A und B
+  const root = !$('over').classList.contains('hide') ? $('over') : !$('menu').classList.contains('hide') ? $('menu') : null, h = Input.hits; if (!root || !Input.usingPad || !h.size) return;
+  const dir = h.has('Pad12') || h.has('Axis1-') ? [0, -1] : h.has('Pad13') || h.has('Axis1+') ? [0, 1] : h.has('Pad14') || h.has('Axis0-') ? [-1, 0] : h.has('Pad15') || h.has('Axis0+') ? [1, 0] : null;
+  const list = [...root.querySelectorAll('button,input')].filter((e) => e.offsetParent !== null && !e.disabled); if (!list.length) return;
+  const cur = list.includes(document.activeElement) ? document.activeElement : null, A = h.has('Pad0'), B = h.has('Pad1'); h.clear();
+  if (dir && !cur) { list[0].focus(); return; }
+  if (dir && cur.type === 'range' && dir[0]) { cur.value = +cur.value + dir[0] * (+cur.step || 1); cur.dispatchEvent(new Event('input', { bubbles: true })); return; }
+  if (dir) { const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, bs = 1e9;
+    for (const e of list) if (e !== cur) { const r = e.getBoundingClientRect(), dx = r.left + r.width / 2 - ax, dy = r.top + r.height / 2 - ay, f = dx * dir[0] + dy * dir[1], s = Math.abs(dx * dir[1]) + Math.abs(dy * dir[0]); if (f > 6 && f + s * 2.2 < bs) { bs = f + s * 2.2; best = e; } }
+    if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); } return; }
+  if (A && cur) cur.click(); else if (B) { if (App.paused) App.pause(false); else if (root === $('menu') && page !== 'home') { page = 'home'; renderPage(); document.querySelector('nav button').focus(); } }
+}
 let page = 'home', showKey = '';
 const level = () => Math.floor(Math.sqrt(S.prof.xp / 120)) + 1, xpPart = () => { const l = level(); return (S.prof.xp - 120 * (l - 1) * (l - 1)) / (120 * (2 * l - 1)); };
 const rank = () => ['Neuling', 'Schrauber', 'Rennfahrer', 'Stürmer', 'Kapitän', 'Kesselkönig'][Math.min(5, Math.floor((level() - 1) / 3))];
@@ -2249,7 +2265,7 @@ const PAGES = {
   set: () => settingsHTML()
 };
 function renderPage() {
-  const P = $('panel'), top = P.scrollTop; document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.p === page)); P.classList.toggle('hide', page === 'home'); P.innerHTML = PAGES[page](); P.scrollTop = top;
+  const P = $('panel'), top = P.scrollTop, ae = document.activeElement, sel = ae && P.contains(ae) ? ae.tagName.toLowerCase() + [...ae.attributes].filter((x) => x.name.startsWith('data-')).map((x) => `[${x.name}="${CSS.escape(x.value)}"]`).join('') : ''; document.querySelectorAll('nav button').forEach((b) => b.classList.toggle('on', b.dataset.p === page)); P.classList.toggle('hide', page === 'home'); P.innerHTML = PAGES[page](); P.scrollTop = top; if (sel) { const n = P.querySelector(sel); if (n) n.focus({ preventScroll: true }); }
   $('card').innerHTML = `<b>${esc(S.prof.name)}</b><span>Stufe ${level()}, ${rank()}</span><div class="xp"><i style="width:${Math.round(xpPart() * 100)}%"></i></div>`; $('foot').innerHTML = page === 'garage' ? 'Mit gedrückter Maustaste neben dem Menü drehst du das Auto.' : page === 'home' ? `${chips([[keyName('jump'), 'Springen'], [keyName('boost'), 'Boost'], [keyName('ballcam'), 'Ballkamera']])}` : '';
   const k = [S.side, S.body, S.shade, S.accent, S.finish, S.rim, S.boostFx].join(); if (!App.showView || showKey !== k) { if (App.showView) App.showView.dispose(); showKey = k; App.showView = makeCarView(S.side, S.body, S.shade, S.accent, carOpt()); }
 }

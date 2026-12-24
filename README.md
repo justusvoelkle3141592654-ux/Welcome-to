@@ -13,23 +13,33 @@
 | Gas / Rückwärts | W / S | RT / LT |
 | Lenken, Gieren | A / D | linker Stick |
 | Nase runter / hoch (Luft) | W / S | linker Stick |
-| Springen, Doppelsprung, Flip | Leertaste oder rechte Maustaste | A |
+| Springen, Doppelsprung, Flip | rechte Maustaste oder J | A |
 | Boost | linke Maustaste oder K | B |
 | Powerslide, in der Luft Rollen | Shift links oder L | X |
 | Rolle links / rechts | Q / E | LB / RB |
-| Ballkamera | F | Y |
-| Blick zurück | C | R3 |
+| Ballkamera | Leertaste oder F | Y |
+| Blick zurück | mittlere Maustaste oder C | R3 |
 | Tabelle | Tab | Zurück |
 | Pause | Esc | Start |
 | Training: Ball holen / Zeitlupe | R / T | Steuerkreuz hoch / runter |
 | Debug-Overlay | F3 | – |
+
+In den Menüs: Steuerkreuz oder Stick zum Bewegen, A zum Auswählen, B zurück.
+
+## Grafik
+
+Vier Stufen (Niedrig, Mittel, Hoch, Ultra) und drei Lichtstimmungen (Abendsonne, Mittag, Flutlicht). Beim ersten Start wählt das Spiel die Stufe nach der Grafikkarte. Fällt die Bildrate, sinkt zuerst die Auflösung und dann die Stufe; das lässt sich in den Einstellungen abschalten.
+
+## Bots
+
+Drei Stufen mit derselben Physik wie der Spieler. Sie unterscheiden sich in Reaktionszeit, Genauigkeit und Mechaniken. Der Meister spielt die letzten Meter vor dem Ball zusätzlich in Gedanken durch und nimmt den besten Schuss.
 
 ## Aufbau
 
 Zwei Skriptblöcke in `index.html`:
 
 - **Kern** (`<script id="core">`), ohne DOM und Three.js: `CONFIG`, Mathe, Arena, Körper, Auto, Kollision, Welt, Bots, Regeln
-- **App**: Einstellungen, Input, Audio, Grafik, Kamera, Spielschleife, HUD, Menüs
+- **App**: Einstellungen, Input, Audio, Bildkette (HDR, Bloom, Bewegungsunschärfe), Stadion, Autos, Effekte, Kamera, Spielschleife, HUD, Menüs
 
 Alle Physikwerte stehen in `CONFIG` am Anfang des Kerns.
 
