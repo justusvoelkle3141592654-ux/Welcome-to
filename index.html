@@ -2122,7 +2122,7 @@ function startMatch(o) {
   App.opts = o; App.match = C.makeMatch(Object.assign({ seed: newSeed() }, o)); App.match.opts.seed = App.match.opts.seed || 1; App.prev = null; App.rec = []; App.goalAt = -1; App.acc = 0; App.team = -1; App.slow = false; App.paused = false; App.garage = false; App.ballcam = S.ballcam;
   if (App.showView) { App.showView.dispose(); App.showView = null; }
   buildViews(App.match); App.playing = !o.botsOnly; const p = player(); if (p) { Cam.snapTo(p); if (o.mode !== 'match') p.infiniteBoost = true; }
-  App.ov = null; podium.on(false); Post.cut(); Tramp.clear(); later.length = 0; $('menu').classList.toggle('hide', App.playing); $('over').classList.add('hide'); $('hud').classList.toggle('hide', !App.playing); $('toasts').innerHTML = ''; $('msg').innerHTML = ''; $('score').classList.toggle('hide', o.mode !== 'match'); document.body.style.cursor = App.playing ? 'none' : ''; Input.clear();
+  App.ov = null; podium.on(false); Post.cut(); Tramp.clear(); later.length = 0; $('menu').classList.toggle('hide', App.playing); $('over').classList.add('hide'); $('hud').classList.toggle('hide', !App.playing); $('toasts').innerHTML = ''; $('msg').innerHTML = ''; $('score').classList.toggle('hide', o.mode !== 'match'); document.body.style.cursor = App.playing ? 'none' : ''; Input.clear(); lock(App.playing);
   $('task').classList.toggle('hide', !(o.mode === 'drill' || o.mode === 'tutorial')); $('hint').classList.add('hide'); taskKey = '';
   if (App.playing && o.mode !== 'tutorial') { hint(chips(o.mode === 'free' ? [[keyName('reset'), 'Ball holen'], [keyName('slow'), 'Zeitlupe'], [keyName('ballcam'), 'Ballkamera'], [keyName('pause'), 'Pause']] : [[keyName('jump'), 'Springen'], [keyName('boost'), 'Boost'], [keyName('slide'), 'Powerslide'], [keyName('ballcam'), 'Ballkamera']]), 8); }
 }
@@ -2146,7 +2146,7 @@ function onEvent(e, m, fromReplay) {
   if (e.type === 'overtime') toast('Verlängerung: Das nächste Tor entscheidet');
   if (e.type === 'goal') { const g = m.lastGoal, k = Math.round(e.speed * 0.036); Cam.kick(1.6); message('Tor!', m.mode === 'match' ? `${g.scorer >= 0 ? name(g.scorer) : TEAM[e.team].name}${g.own ? ' (abgefälscht)' : ''}, ${k} km/h${g.assist >= 0 ? `, Vorlage ${name(g.assist)}` : ''}` : `${k} km/h`, 2.3, TEAM[e.team].css); App.goalAt = App.rec.length; }
   if (e.type === 'success') message('Geschafft!', '', 1, '#7ee04f'); if (e.type === 'fail') message('Daneben', '', 1, '#ff6148');
-  if (e.type === 'over') { const T = m.world.cars.map((x, i) => i).filter((i) => m.world.cars[i].team === m.winner).sort((a, b) => m.world.cars[b].stats.score - m.world.cars[a].stats.score); setTimeout(() => { if (App.match !== m) return; App.ov = { t: 0, f: 0, order: T }; podium.on(true, 0, 0, TEAM[m.winner].hex); Tramp.clear(); Post.cut(); showEnd(); }, 1500); bookMatch(m, me); }
+  if (e.type === 'over') { const T = m.world.cars.map((x, i) => i).filter((i) => m.world.cars[i].team === m.winner).sort((a, b) => m.world.cars[b].stats.score - m.world.cars[a].stats.score); setTimeout(() => { if (App.match !== m) return; lock(false); App.ov = { t: 0, f: 0, order: T }; podium.on(true, 0, 0, TEAM[m.winner].hex); Tramp.clear(); Post.cut(); showEnd(); }, 1500); bookMatch(m, me); }
 }
 let last = performance.now(), acc = 0, tickN = 0, fpsT = 0, fpsN = 0, slowT = 0, veryT = 0;
 const DT = 1 / CFG.TICK;
@@ -2156,8 +2156,8 @@ function frame(now) {
   Input.poll(); padMenu(); const m = App.match, me = player();
   if (App.playing) {
     if (m.phase === 'over') document.body.style.cursor = '';
-    if (Input.hitAct('pause')) { if (m.phase !== 'over') App.pause(!App.paused); }
-    if (!App.paused) { if (Input.hitAct('ballcam')) { App.ballcam = !App.ballcam; } if (m.mode === 'free') { if (Input.hitAct('reset')) C.resetBall(m); if (Input.hitAct('slow')) App.slow = !App.slow; } if (m.phase === 'replay' && (Input.hitAct('jump') || Input.hitAct('boost'))) m.skip = true; }
+    if (performance.now() - lockT > 300 && Input.hitAct('pause')) { if (m.phase !== 'over') App.pause(!App.paused); }
+    if (!App.paused) { if (Input.hitAct('ballcam')) { App.ballcam = !App.ballcam; } if (m.mode === 'free') { if (Input.hitAct('reset')) C.resetBall(m); if (Input.hitAct('slow')) App.slow = !App.slow; } if (m.phase === 'replay' && (Input.hitAct('jump') || Input.hitAct('boost') || Input.hitAct('ballcam'))) m.skip = true; }
   }
   if (!App.playing || App.paused || (m && m.phase === 'over')) menuPad();
   let st = null;
@@ -2272,7 +2272,10 @@ function renderPage() {
 document.addEventListener('change', (e) => { if (e.target.id === 'pname') { S.prof.name = e.target.value.trim().slice(0, 16) || 'Du'; save(); renderPage(); } });
 function toMenu() { startMatch({ mode: 'match', size: 1, level: 0, botsOnly: true, noReplay: true, duration: 300 }); App.garage = true; document.body.style.cursor = ''; $('menu').classList.remove('hide'); $('hud').classList.add('hide'); renderPage(); Post.cut(); }
 function bookMatch(m, me) { if (!me || m.mode !== 'match') return; const s = me.stats, P = S.prof, won = me.team === m.winner; P.games++; if (won) P.wins++; for (const k of ['goals', 'assists', 'saves', 'shots', 'demos']) P[k] += s[k]; App.gain = Math.round(s.score * 0.25 + 60 + (won ? 90 : 0)); P.xp += App.gain; save(); }
-App.pause = (on) => { App.paused = on; document.body.style.cursor = on ? '' : 'none'; $('over').classList.toggle('hide', !on); if (on) renderPause(); Input.clear(); };
+// Maus im Spiel festhalten, damit Klicks nicht neben dem Fenster landen
+let lockT = -1e9; const lock = (on) => { try { if (on && document.pointerLockElement !== canvas && canvas.requestPointerLock) { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } else if (!on && document.pointerLockElement) document.exitPointerLock(); } catch (e) { /* in eingebetteten Seiten gesperrt */ } };
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && App.playing && !App.paused && App.match && App.match.phase !== 'over') { lockT = performance.now(); App.pause(true); Input.clear(); } });
+App.pause = (on) => { lock(!on); App.paused = on; document.body.style.cursor = on ? '' : 'none'; $('over').classList.toggle('hide', !on); if (on) renderPause(); Input.clear(); };
 function renderPause(set) { App.pset = !!set; $('over').innerHTML = set ? `<div class="box" style="width:min(640px,94vw)">${settingsHTML()}<br><button class="go" data-act="pback">Fertig</button></div>` : `<div class="box sm"><h2>Pause</h2><div class="col"><button data-act="resume">Weiter</button><button data-act="again">Neu starten</button><button data-act="pset">Einstellungen</button><button data-act="menu">Hauptmenü</button></div></div>`; }
 function table(m) { return [0, 1].map((t) => `<table style="margin-bottom:14px"><tr><th style="color:${TEAM[t].css};width:34%">${TEAM[t].name} ${m.score[t]}</th>${['Punkte', 'Tore', 'Vorlagen', 'Paraden', 'Schüsse', 'Zerst.'].map((x) => `<th class="n">${x}</th>`).join('')}</tr>${m.world.cars.filter((c) => c.team === t).sort((a, b) => b.stats.score - a.stats.score).map((c) => `<tr><td>${c.id === m.playerId ? `<b>${esc(c.name)}</b>` : esc(c.name)}</td>${['score', 'goals', 'assists', 'saves', 'shots', 'demos'].map((k) => `<td class="n">${c.stats[k]}</td>`).join('')}</tr>`).join('')}</table>`).join(''); }
 function showEnd() { const m = App.match; if (!m || m.phase !== 'over' || !App.playing) return; $('hud').classList.add('hide'); const me = player(), won = me && me.team === m.winner, best = m.world.cars[App.ov.order[0]]; document.body.style.cursor = ''; $('over').classList.remove('hide'); $('over').innerHTML = `<div class="box end"><h2 style="color:${TEAM[m.winner].css}">${won ? 'Sieg!' : 'Niederlage'} ${m.score[0]}:${m.score[1]}</h2><p>Bester Spieler: <b>${esc(best.name)}</b> mit ${best.stats.score} Punkten. Du bekommst ${App.gain || 0} Erfahrung und bist auf Stufe ${level()}.</p>${table(m)}<button class="go" data-act="again">Nochmal</button> <button class="alt" data-act="menu">Hauptmenü</button></div>`; }
