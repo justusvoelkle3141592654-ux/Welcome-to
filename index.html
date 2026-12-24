@@ -880,7 +880,7 @@ function predictBall(ball, seconds, hz) {
 /* ----------------------------- MODUL: BOTS ------------------------------ */
 const BOT_LEVELS = [
   { name: 'Anfänger', react: 0.42, think: 0.22, aim: 150, steerK: 2.6, maxSpeed: 1650, boostMin: 45, flips: false, flipHit: 0.35, jumpH: 190, aerial: 0, slide: false, dribble: 0 },
-  { name: 'Profi', react: 0.25, think: 0.12, aim: 75, steerK: 3.6, maxSpeed: 2150, boostMin: 25, flips: true, flipHit: 0.8, jumpH: 290, aerial: 0.72, slide: true, dribble: 0 },
+  { name: 'Profi', react: 0.27, think: 0.12, aim: 85, steerK: 3.6, maxSpeed: 2150, boostMin: 25, flips: true, flipHit: 0.8, jumpH: 280, aerial: 0.66, slide: true, dribble: 0 },
   { name: 'Meister', react: 0.10, think: 0.05, aim: 18, steerK: 4.6, maxSpeed: 2300, boostMin: 10, flips: true, flipHit: 1, jumpH: 290, aerial: 0.9, slide: true, dribble: 1 }
 ];
 function makeBot(car, level, seed) {
@@ -1279,6 +1279,7 @@ function stepMatch(m, playerInput, dt) {
   m.time += dt;
   const player = m.playerId >= 0 ? w.cars.find((c) => c.id === m.playerId) : null;
   if (m.phase === 'countdown') {
+    if (m.phaseT === R.COUNTDOWN) w.events.push({ type: 'count', n: R.COUNTDOWN });
     const old = Math.ceil(m.phaseT); m.phaseT -= dt;
     for (const c of w.cars) c.input = neutralInput();
     if (player && playerInput) player.prevJump = playerInput.jump;
@@ -1370,15 +1371,16 @@ const save = () => { try { localStorage.setItem('kesselkick', JSON.stringify(S))
 const Input = (function () {
   const down = new Set(), hit = new Set(); let capture = null, padPrev = {}, usingPad = false;
   const press = (c) => { if (capture && !c.startsWith('Pad') && !c.startsWith('Axis')) { const f = capture; capture = null; f(c); return; } if (!down.has(c)) hit.add(c); down.add(c); usingPad = false; };
-  addEventListener('keydown', (e) => { if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) App.debug = !App.debug; return; } if (App.playing || capture) { if (!e.metaKey && !e.ctrlKey) e.preventDefault(); } if (!e.repeat) press(e.code); });
+  addEventListener('keydown', (e) => { if (e.code === 'F3') { e.preventDefault(); if (!e.repeat) App.debug = !App.debug; return; } if (capture || (App.playing && !App.paused && App.match.phase !== 'over')) { if (!e.metaKey && !e.ctrlKey) e.preventDefault(); } if (!e.repeat) press(e.code); });
   addEventListener('keyup', (e) => down.delete(e.code));
   addEventListener('mousedown', (e) => { if (capture) { e.preventDefault(); press('Mouse' + e.button); return; } if (App.playing && !App.paused) { e.preventDefault(); press('Mouse' + e.button); } });
   addEventListener('mouseup', (e) => down.delete('Mouse' + e.button));
   addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('blur', () => { down.clear(); if (App.playing && !App.paused && App.match && App.match.phase !== 'over') App.pause(true); });
-  let pad = null;
+  let pad = null, blocked = false;
   function poll() {
-    pad = null; const gs = navigator.getGamepads ? navigator.getGamepads() : []; for (const g of gs) if (g && g.connected && g.buttons.length > 4) { pad = g; break; }
+    pad = null; if (blocked) return; let gs = []; try { gs = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { blocked = true; return; }   // in eingebetteten Seiten ggf. gesperrt
+    for (const g of gs) if (g && g.connected && g.buttons.length > 4) { pad = g; break; }
     if (!pad) return;
     const now = {};
     pad.buttons.forEach((b, i) => { if (b.value > 0.35 || b.pressed) now['Pad' + i] = 1; });
@@ -1782,7 +1784,6 @@ function buildViews(m) {
   for (const v of App.views) v.dispose(); const r = C.makeRng(m.opts.seed + 99);
   App.views = m.world.cars.map((c) => c.id === m.playerId ? makeCarView(c.team, S.body, S.shade, S.accent) : makeCarView(c.team, Math.floor(r() * 3), Math.floor(r() * 5), Math.floor(r() * 8)));
   $('names').innerHTML = m.world.cars.map((c) => `<div style="color:${TEAM[c.team].css}"></div>`).join(''); [...$('names').children].forEach((d, i) => { d.textContent = m.world.cars[i].name; });
-  for (const o of scene.children) if (o.material && S.quality) o.material.needsUpdate = true;
 }
 const newSeed = () => (Date.now() ^ 0x5bd1e995) >>> 0;
 function startMatch(o) {
@@ -1937,7 +1938,7 @@ function menuPad() {                                            // Menues mit de
 }
 
 /* --------------------------------- START --------------------------------- */
-applyQuality(); toMenu(); $('boot').classList.add('hide');
+applyQuality(); toMenu(); shock(V(0, -900, 0), 0xffffff, 1, 0.01); renderer.compile(scene, camera); $('boot').classList.add('hide');
 window.Kesselkick = { App, S, startMatch, toMenu, renderer, scene, camera, applyQuality };
 requestAnimationFrame((t) => { last = t; frame(t); });
 </script>
