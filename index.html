@@ -282,7 +282,10 @@ const Arena = (function () {
     if (ax < A.GOAL_HW && p.y < A.GOAL_H && az > A.HZ - A.FILLET - 200) {
       out.d = p.y; out.x = 0; out.y = 1; out.z = 0; return out;      // freie Oeffnung: nur Boden
     }
-    return main(p, out);
+    main(p, out);
+    // Wange der Rampe am Pfosten: knapp dahinter seitlich hinausschieben statt nach oben
+    if (out.d < 0 && ax - A.GOAL_HW < -out.d && p.y < A.GOAL_H && az > A.HZ - A.FILLET) { out.d = A.GOAL_HW - ax; out.x = p.x < 0 ? 1 : -1; out.y = 0; out.z = 0; }
+    return out;
   }
   // Strahl gegen Arena; liefert Abstand oder -1. d normiert.
   const tmp = { d: 0, x: 0, y: 0, z: 0 }, rp = V(0, 0, 0);
@@ -877,8 +880,8 @@ function predictBall(ball, seconds, hz) {
 /* ----------------------------- MODUL: BOTS ------------------------------ */
 const BOT_LEVELS = [
   { name: 'Anfänger', react: 0.42, think: 0.22, aim: 150, steerK: 2.6, maxSpeed: 1650, boostMin: 45, flips: false, flipHit: 0.35, jumpH: 190, aerial: 0, slide: false, dribble: 0 },
-  { name: 'Profi', react: 0.22, think: 0.11, aim: 60, steerK: 3.6, maxSpeed: 2150, boostMin: 25, flips: true, flipHit: 0.8, jumpH: 290, aerial: 0.72, slide: true, dribble: 0 },
-  { name: 'Meister', react: 0.10, think: 0.05, aim: 18, steerK: 4.6, maxSpeed: 2300, boostMin: 10, flips: true, flipHit: 1, jumpH: 330, aerial: 0.9, slide: true, dribble: 1 }
+  { name: 'Profi', react: 0.25, think: 0.12, aim: 75, steerK: 3.6, maxSpeed: 2150, boostMin: 25, flips: true, flipHit: 0.8, jumpH: 290, aerial: 0.72, slide: true, dribble: 0 },
+  { name: 'Meister', react: 0.10, think: 0.05, aim: 18, steerK: 4.6, maxSpeed: 2300, boostMin: 10, flips: true, flipHit: 1, jumpH: 290, aerial: 0.9, slide: true, dribble: 1 }
 ];
 function makeBot(car, level, seed) {
   return { car, L: BOT_LEVELS[level], level, rng: makeRng(seed * 7919 + car.id * 104729 + 17), role: 'att', next: 0, pred: null, predT: 0,
@@ -1307,6 +1310,7 @@ function stepMatch(m, playerInput, dt) {
         }
       }
     } else if (m.mode !== 'drill' && Math.abs(bz) > lim && !m.hideBall) {
+      m.lastGoal = { team: bz > 0 ? 0 : 1, scorer: 0, assist: -1, own: false, speed: len(w.ball.v), p: copyV(w.ball.p) };
       w.events.push({ type: 'goal', team: bz > 0 ? 0 : 1, p: copyV(w.ball.p), scorer: 0, speed: len(w.ball.v) }); explode(m, w.ball.p); m.phase = 'goal'; m.phaseT = 2;
     }
   } else if (m.phase === 'goal') {
@@ -1551,11 +1555,12 @@ let crowdMesh = null;
     const gf = A.GOAL_FILLET, zb = A.HZ + A.GOAL_D, prof = [[A.HZ - r, 0], [A.HZ, 0], [zb - gf, 0]]; for (let k = 1; k <= 6; k++) { const t = arc(k, 6); prof.push([zb - gf + gf * Math.sin(t), gf - gf * Math.cos(t)]); } for (let k = 0; k <= 6; k++) { const t = arc(k, 6); prof.push([zb - gf + gf * Math.cos(t), GH - gf + gf * Math.sin(t)]); } prof.push([A.HZ, GH]);
     const P = [], T = [], K = [], tc = new THREE.Color(TEAM[s < 0 ? 0 : 1].hex); let u = 0;
     const put = (x, y, z, a, b, k) => { P.push(x, y, s * z); T.push(a / 160, b / 160); K.push(tc.r * k, tc.g * k, tc.b * k); };
-    for (let i = 0; i < prof.length - 1; i++) { const a = prof[i], b = prof[i + 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]), k = i < 1 ? 0.3 : 0.42; for (const [x, q, w] of [[-HW, a, u], [HW, a, u], [-HW, b, u + l], [HW, a, u], [HW, b, u + l], [-HW, b, u + l]]) put(x, q[1], q[0], x, w, k); u += l; }
+    for (let i = 0; i < prof.length - 1; i++) { const a = prof[i], b = prof[i + 1], l = Math.hypot(a[0] - b[0], a[1] - b[1]), k = 0.42; if (i < 2) { u += l; continue; } for (const [x, q, w] of [[-HW, a, u], [HW, a, u], [-HW, b, u + l], [HW, a, u], [HW, b, u + l], [-HW, b, u + l]]) put(x, q[1], q[0], x, w, k); u += l; }
     const side = prof.slice(1); for (const x of [-HW, HW]) { for (let i = 1; i < side.length - 1; i++) for (const q of [side[0], side[i], side[i + 1]]) put(x, q[1], q[0], q[0], q[1], 0.34);
       for (let k = 0; k < KN; k++) { const a = ramp[k], b = ramp[k + 1]; put(x, 0, A.HZ, 0, 0, 0.5); put(x, a.y, A.HZ - a.off, 0, 0, 0.5); put(x, b.y, A.HZ - b.off, 0, 0, 0.5); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3));
     arenaGroup.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: net, vertexColors: true, side: THREE.DoubleSide })));
+    const gl = zb - gf - (A.HZ - r), gfl = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, gl).rotateX(-Math.PI / 2).translate(0, 0, s * (A.HZ - r + gl / 2)), new THREE.MeshLambertMaterial({ color: s < 0 ? '#0f5a53' : '#7c3227' })); gfl.receiveShadow = true; arenaGroup.add(gfl);
     const col = new THREE.Color(TEAM[s < 0 ? 0 : 1].hex).multiplyScalar(1.7), fm = new THREE.MeshBasicMaterial({ color: col });
     arenaGroup.add(new THREE.Mesh(mergeGeos([[box(26, GH + 26, 26, -HW - 13, GH / 2 + 13, s * (A.HZ - 6)), 0xffffff], [box(26, GH + 26, 26, HW + 13, GH / 2 + 13, s * (A.HZ - 6)), 0xffffff], [box(HW * 2 + 52, 26, 26, 0, GH + 13, s * (A.HZ - 6)), 0xffffff], [box(HW * 2, 2, 22, 0, 1.5, s * A.HZ), 0xffffff]]), fm));
   }
@@ -1680,7 +1685,7 @@ function fx(e) {
   else if (e.type === 'pad') for (let i = 0; i < rep(e.big ? 46 : 10); i++) Parts.emit(e.p, V(0, e.big ? 420 : 200, 0), e.big ? 620 : 300, 0xffc531, e.big ? 22 : 13, 0.55, 300, 2);
   else if (e.type === 'flipreset') for (let i = 0; i < rep(30); i++) Parts.emit(e.p, Z, 900, 0x7ee04f, 16, 0.5, 0, 3);
   else if (e.type === 'demo') { for (let i = 0; i < rep(130); i++) Parts.emit(e.p, C.mul(e.v, 0.35), 1900, i % 2 ? 0xff7a2a : 0xffd98a, 40, 0.9, 260, 2); shock(e.p, 0xff9a4a, 520, 0.4); }
-  else if (e.type === 'goal') { const c = TEAM[e.team].hex; for (let i = 0; i < rep(520); i++) Parts.emit(e.p, V(0, 500, e.team === 0 ? -900 : 900), 4600, i % 3 ? c : 0xffffff, 60, 1.7, 260, 1.4); shock(e.p, c, 3200, 0.75); shock(e.p, 0xffffff, 1700, 0.5); flash.color.set(c); flash.position.set(e.p.x, 500, e.p.z * 0.9); flash.intensity = 9e4; }
+  else if (e.type === 'goal') { const c = TEAM[e.team].hex; for (let i = 0; i < rep(520); i++) Parts.emit(e.p, V(0, 500, e.team === 0 ? -900 : 900), 4600, i % 3 ? c : 0xffffff, 60, 1.7, 260, 1.4); shock(e.p, c, 3200, 0.75); shock(e.p, 0xffffff, 1700, 0.5); flash.color.set(c); flash.position.set(e.p.x, 500, e.p.z * 0.9); flash.intensity = 2.2e4; }
 }
 
 /* --- Nachbearbeitung und Aufloesung --- */
