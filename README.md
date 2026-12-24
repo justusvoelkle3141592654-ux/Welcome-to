@@ -4,7 +4,7 @@
 
 ## Starten
 
-`index.html` im Browser öffnen (Chrome, Edge, Firefox oder Safari in aktueller Version). Beim Start wird eine Internetverbindung zu `cdn.jsdelivr.net` gebraucht.
+`index.html` im Browser öffnen. Getestet ist nur Chromium (Basis von Chrome und Edge); Firefox und Safari sind ungetestet. Beim Start wird eine Internetverbindung zu `cdn.jsdelivr.net` gebraucht.
 
 ## Steuerung (alles frei belegbar)
 
